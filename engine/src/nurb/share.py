@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from . import db
+from . import db, fit_tests
 from .shared import placed as places
 
 # Overridable so a test, or a local copy of the site, can stand in for nurb.app.
@@ -284,7 +284,7 @@ def land(conn, shared):
                 project_id,
                 row["name"],
                 float(row["value"]),
-                str(row.get("how") or "from a shared part"),
+                fit_tests.without_start(str(row.get("how") or "from a shared part")),
                 unit=str(row.get("unit") or "mm"),
                 provisional=bool(row.get("provisional", False)),
             )

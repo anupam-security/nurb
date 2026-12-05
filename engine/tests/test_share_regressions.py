@@ -12,7 +12,7 @@ import trimesh
 from starlette.applications import Starlette
 from starlette.testclient import TestClient
 
-from nurb import db, engine_run, mcp_server, serve, share
+from nurb import db, engine_run, fit_tests, mcp_server, serve, share
 from test_serve import home
 
 
@@ -172,3 +172,14 @@ def test_all_shared_files_use_the_snapshot_even_when_source_changes(library, mon
     copied, _ = share.land(conn, json.loads(captured["part.json"]))
     _, run = build(conn, copied, "slab")
     assert json.loads(run["stats"])["bbox"][0] == pytest.approx(10)
+
+
+def test_the_copy_drops_where_the_senders_fit_test_started(library):
+    # Someone else's fit test says nothing about the receiver's printer, so it is never offered there.
+    conn, project = library
+    db.set_measurement(conn, project, "slot_fit", 0.4, "snug, started at 0.2 on bambu_x1c in petg with a 0.4mm nozzle" + fit_tests.PROVENANCE)
+    db.create_part(conn, project, "slab", 'from nurb import *\n@part\ndef slab():\n    return Box(10, 10, 2 + measured("slot_fit"))\n')
+    row, run = build(conn, project, "slab")
+    opened, _ = share.land(conn, share.bundle(conn, row, run, {}))
+    [copied] = db.measurements_of(conn, opened)
+    assert (copied["value"], copied["how"]) == (0.4, "snug" + fit_tests.PROVENANCE)
