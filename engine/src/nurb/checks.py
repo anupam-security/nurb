@@ -1541,12 +1541,17 @@ CARD_SETTINGS = "toml"  # the fence a card uses to carry them
 
 def settings(part_path):
     """The card's settings block, parsed. An empty dict when there is none."""
-    import tomllib
-
     card = pathlib.Path(part_path).with_suffix(".md")
     if not card.is_file():
         return {}
-    text = card.read_text(encoding="utf-8")  # cards say mm², so never the locale default
+    # cards say mm², so never the locale default
+    return settings_of(card.read_text(encoding="utf-8"), card.name)
+
+
+def settings_of(text, name="the card"):
+    """A card's settings block, parsed from its text."""
+    import tomllib
+
     opening = f"```{CARD_SETTINGS}"
     if opening not in text:
         return {}
@@ -1554,7 +1559,7 @@ def settings(part_path):
     try:
         return tomllib.loads(block)
     except tomllib.TOMLDecodeError as exc:
-        raise ValueError(f"{card.name}: settings block is not valid TOML ({exc})") from exc
+        raise ValueError(f"{name}: settings block is not valid TOML ({exc})") from exc
 
 
 def _apply(ctx, block, where):
@@ -1575,6 +1580,14 @@ def _apply(ctx, block, where):
                 f"have: {', '.join(sorted(SHRINK))}"
             )
     return ctx
+
+
+def part_material(part_path=None, block=None):
+    """The material a part's card names for that part alone, or None when it prints in
+    its project's. Mixed sets are why: the bracket in ASA, the knob in PETG."""
+    block = settings(part_path) if block is None else block
+    named = {**block.get("printer", {}), **block.get("part", {})}.get("material")
+    return str(named).lower() if named else None
 
 
 def from_card(part_path, base=None):
